@@ -1,0 +1,47 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+  conformance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: conformance
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      DCB_HTTP_POSTGRES_URL: postgres://postgres:conformance@127.0.0.1:5432/postgres
+      DCB_HTTP_TOKEN: conformance
+      DCB_HTTP_API_TOKEN: conformance
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: dcb-events/dcb-http-api
+          ref: a273d2316baae1f8c061a3d63ee70ba4a380d868
+          path: dcb-http-api
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: dcb-http-api/conformance
+      - run: docker build -t dcb-http-api-postgres .
+      - run: docker run -d --name gateway --network host -e DCB_HTTP_TOKEN -e DCB_HTTP_POSTGRES_URL dcb-http-api-postgres --allow-append
+      - run: curl -sS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8080/
+      - run: node dcb-http-api/conformance/src/cli.js --slow http://127.0.0.1:8080
+      - run: docker logs gateway
+        if: always()
