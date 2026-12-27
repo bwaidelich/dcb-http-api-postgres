@@ -270,7 +270,15 @@ impl Postgres {
 
 impl EventStore for Postgres {
     const NAME: &'static str = "PostgreSQL";
-    const CAPABILITIES: Capabilities = Capabilities { idempotent_append: true, read_backwards: true, subscribe: true };
+    const CAPABILITIES: Capabilities = Capabilities {
+        idempotent_append: true,
+        read_backwards: true,
+        subscribe: true,
+        event_id: true,
+        metadata: true,
+        content_type: true,
+        binary_data: true,
+    };
 
     async fn version(&self) -> Option<String> {
         let version = async {
