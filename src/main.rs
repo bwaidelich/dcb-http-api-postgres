@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::Parser;
-use dcb_http_gateway::ServerOptions;
+use dcb_http_gateway::{ServerOptions, Software};
 
 use store::{Connection, Postgres};
 
@@ -49,5 +49,6 @@ async fn main() -> ExitCode {
         // A gateway that only reads leaves the database as it is.
         create_table: options.server.allow_append,
     };
-    dcb_http_gateway::run(options.server, Postgres::connect(connection)).await
+    let gateway = Software { name: env!("CARGO_PKG_NAME"), version: env!("CARGO_PKG_VERSION") };
+    dcb_http_gateway::run(gateway, options.server, Postgres::connect(connection)).await
 }
